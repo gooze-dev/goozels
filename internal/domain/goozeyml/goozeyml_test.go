@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"gooze.dev/pkg/gooze/pkg/config"
+	configmocks "gooze.dev/pkg/gooze/pkg/config/mocks"
 	"gooze.dev/pkg/gooze/pkg/mutagen"
 
 	"gooze.dev/pkg/goozels/internal/model"
@@ -67,7 +68,7 @@ func TestHover(t *testing.T) {
 	if !ok {
 		t.Fatal("expected hover on run.parallel")
 	}
-	if !strings.Contains(h.Markdown, "run.parallel") || !strings.Contains(h.Markdown, "Default: `1`") {
+	if !strings.Contains(h.Markdown, "run.parallel") || !strings.Contains(h.Markdown, "Default: `auto`") {
 		t.Errorf("hover = %q, want key path and default", h.Markdown)
 	}
 }
@@ -124,7 +125,7 @@ func TestDiagnoseValidConfig(t *testing.T) {
 }
 
 func TestDiagnoseUsesRegistry(t *testing.T) {
-	registry := config.NewMockRegistry(t)
+	registry := configmocks.NewMockRegistry(t)
 	registry.EXPECT().Lookup("mode").Return(config.Field{Name: "mode", Kind: config.KindEnum, Enum: []string{"fast"}}, true)
 
 	diags := New(registry).Diagnose("mode: slow\n")
@@ -339,15 +340,15 @@ func TestDiagnoseBlockListItemRange(t *testing.T) {
 }
 
 func TestCompleteListItem(t *testing.T) {
-	text := "run:\n  mutagens:\n    - co"
+	text := "run:\n  mutagens:\n    - com"
 
-	items := newEditor().Complete(text, 2, 8)
+	items := newEditor().Complete(text, 2, 9)
 	if got := strings.Join(labels(items), " "); got != "comparison" {
 		t.Errorf("completions = %q, want comparison", got)
 	}
 
-	if len(items) == 1 && (items[0].ReplaceStart != 6 || items[0].ReplaceEnd != 8) {
-		t.Errorf("replace range = %d..%d, want 6..8", items[0].ReplaceStart, items[0].ReplaceEnd)
+	if len(items) == 1 && (items[0].ReplaceStart != 6 || items[0].ReplaceEnd != 9) {
+		t.Errorf("replace range = %d..%d, want 6..9", items[0].ReplaceStart, items[0].ReplaceEnd)
 	}
 
 	all := newEditor().Complete("run:\n  mutagens:\n    - ", 2, 6)
@@ -424,6 +425,7 @@ func TestKindLabel(t *testing.T) {
 		want string
 	}{
 		"enum":                {config.Field{Kind: config.KindEnum, Enum: []string{"a", "b"}}, "enum: a|b"},
+		"integer or enum":     {config.Field{Kind: config.KindEnum, Enum: []string{"auto"}, IntEnum: true}, "integer or enum: auto"},
 		"list with values":    {config.Field{Kind: config.KindStringList, Enum: []string{"a", "b"}}, "list: a|b"},
 		"list with one value": {config.Field{Kind: config.KindStringList, Enum: []string{"a"}}, "list: a"},
 		"list without values": {config.Field{Kind: config.KindStringList}, "string list"},
@@ -541,7 +543,7 @@ func TestHoverConfigInitValue(t *testing.T) {
 	}
 
 	h, ok := newEditor().Hover("run:\n  parallel: 4\n", 1, 4)
-	if !ok || !strings.HasSuffix(h.Markdown, "Default: `1`") {
+	if !ok || !strings.HasSuffix(h.Markdown, "Default: `auto`") {
 		t.Errorf("hover on run.parallel = %q, want it to end with the default", h.Markdown)
 	}
 }

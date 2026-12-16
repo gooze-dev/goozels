@@ -711,18 +711,22 @@ func validateFloat(f config.Field, raw string) string {
 
 // validateEnum checks raw against an enum field's allowed values, accepting an
 // integer when the field allows one.
+// validateEnum checks raw is one of the field's values or, for an IntEnum
+// field, an integer within its bounds.
 func validateEnum(f config.Field, raw string) string {
-	if f.IntEnum {
-		if _, err := strconv.Atoi(raw); err == nil {
-			return ""
-		}
+	if slices.Contains(f.Enum, strings.ToLower(raw)) {
+		return ""
 	}
 
-	if !slices.Contains(f.Enum, strings.ToLower(raw)) {
+	if !f.IntEnum {
 		return "expected one of: " + strings.Join(f.Enum, ", ")
 	}
 
-	return ""
+	if _, err := strconv.Atoi(raw); err != nil {
+		return "expected an integer or one of: " + strings.Join(f.Enum, ", ")
+	}
+
+	return validateInt(f, raw)
 }
 
 func isBoolWord(raw string) bool {
@@ -759,6 +763,8 @@ func insertText(f config.Field) string {
 
 func kindLabel(f config.Field) string {
 	switch {
+	case f.IntEnum: // only a KindEnum field sets it
+		return "integer or enum: " + strings.Join(f.Enum, "|")
 	case f.Kind == config.KindEnum:
 		return "enum: " + strings.Join(f.Enum, "|")
 	// Equivalent: of the higher kinds, KindEnum returned above and KindFloat

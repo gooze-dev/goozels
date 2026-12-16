@@ -17,6 +17,7 @@ import (
 
 	"gooze.dev/pkg/gooze/pkg/config"
 	"gooze.dev/pkg/gooze/pkg/report"
+	reportmocks "gooze.dev/pkg/gooze/pkg/report/mocks"
 
 	"gooze.dev/pkg/goozels/internal/domain/command"
 	"gooze.dev/pkg/goozels/pkg/jsonrpc"
@@ -150,7 +151,7 @@ func TestReportDiagnosticsStaleBuffer(t *testing.T) {
 }
 
 func TestReportDiagnosticsReadsWorkspaceReports(t *testing.T) {
-	reports := report.NewMockReader(t)
+	reports := reportmocks.NewMockReader(t)
 	reports.EXPECT().ReadDir(filepath.Join("/proj", config.DefaultReportsDir)).Return([]report.Report{{
 		Source: report.Source{Origin: &report.File{ShortPath: "x.go"}},
 		Result: []report.Result{{Name: "arithmetic", Mutations: []report.MutationResult{{Status: report.Killed}}}},
@@ -170,7 +171,7 @@ func TestReportDiagnosticsReadsWorkspaceReports(t *testing.T) {
 }
 
 func TestReportDiagnosticsReadError(t *testing.T) {
-	reports := report.NewMockReader(t)
+	reports := reportmocks.NewMockReader(t)
 	reports.EXPECT().ReadDir(mock.Anything).Return(nil, errors.New("no reports"))
 
 	deps := productionDeps("gooze")
