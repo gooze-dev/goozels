@@ -586,3 +586,29 @@ empty:
 		t.Errorf("an empty file sets nothing, got %q", got)
 	}
 }
+
+func TestDropDeeper(t *testing.T) {
+	stack := []entry{{key: "run", indent: 0}, {key: "parallel", indent: 2}, {key: "x", indent: 4}}
+
+	cases := map[string]struct {
+		indent int
+		want   string
+	}{
+		"keeps the entries above the indent":    {indent: 3, want: "run.parallel"},
+		"drops the entry at the indent":          {indent: 2, want: "run"},
+		"drops every entry at the top":           {indent: 0, want: ""},
+		"keeps all below a deeper indent":        {indent: 5, want: "run.parallel.x"},
+		"keeps the first entry above the indent": {indent: 1, want: "run"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := strings.Join(keysOf(dropDeeper(stack, c.indent)), "."); got != c.want {
+				t.Errorf("dropDeeper(%d) = %q, want %q", c.indent, got, c.want)
+			}
+		})
+	}
+
+	if got := dropDeeper(nil, 0); len(got) != 0 {
+		t.Errorf("dropDeeper(nil) = %v, want empty", got)
+	}
+}

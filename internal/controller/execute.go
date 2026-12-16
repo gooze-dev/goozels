@@ -63,6 +63,7 @@ func (s *Server) augmentCodeLens(req, resp *jsonrpc.Message) {
 func mergeCodeLensResult(goplsResult json.RawMessage, ours []lsp.CodeLens) json.RawMessage {
 	// Anything but an array (null, nothing, an error) leaves base empty.
 	var base []json.RawMessage
+
 	_ = json.Unmarshal(goplsResult, &base)
 
 	for _, l := range ours {

@@ -119,11 +119,14 @@ func Value(text, key string) (string, bool) {
 // dropDeeper returns stack without its entries indented as far as indent or
 // further: the ancestors of an entry at indent.
 func dropDeeper(stack []entry, indent int) []entry {
-	for len(stack) > 0 && stack[len(stack)-1].indent >= indent {
-		stack = stack[:len(stack)-1]
+	// A counter instead of reslicing: a mutant that stops counting down reads
+	// past the end and panics, where one that stops shrinking would spin.
+	n := len(stack)
+	for n > 0 && stack[n-1].indent >= indent {
+		n--
 	}
 
-	return stack
+	return stack[:n]
 }
 
 // keysOf returns the keys of entries.
@@ -150,16 +153,12 @@ func pathAtIndent(entries []entry, indent int) (path []string, siblings map[stri
 			parent = i
 		}
 
-		for len(stack) > 0 && stack[len(stack)-1].indent >= e.indent {
-			stack = stack[:len(stack)-1]
-		}
+		stack = dropDeeper(stack, e.indent)
 
 		stack = append(stack, e)
 	}
 
-	for len(stack) > 0 && stack[len(stack)-1].indent >= indent {
-		stack = stack[:len(stack)-1]
-	}
+	stack = dropDeeper(stack, indent)
 
 	for _, e := range stack {
 		path = append(path, e.key)
@@ -365,9 +364,7 @@ func (ed Editor) Diagnose(text string) []model.Diagnostic {
 
 		broken = -1
 
-		for len(stack) > 0 && stack[len(stack)-1].indent >= e.indent {
-			stack = stack[:len(stack)-1]
-		}
+		stack = dropDeeper(stack, e.indent)
 
 		path := entryPath(stack, e)
 		stack = append(stack, e)
