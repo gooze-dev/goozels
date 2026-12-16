@@ -17,6 +17,7 @@ import (
 
 	"gooze.dev/pkg/gooze/pkg/config"
 	"gooze.dev/pkg/gooze/pkg/report"
+	reportmocks "gooze.dev/pkg/gooze/pkg/report/mocks"
 
 	"gooze.dev/pkg/goozels/internal/domain/command"
 	"gooze.dev/pkg/goozels/pkg/jsonrpc"
@@ -150,7 +151,7 @@ func TestReportDiagnosticsStaleBuffer(t *testing.T) {
 }
 
 func TestReportDiagnosticsReadsWorkspaceReports(t *testing.T) {
-	reports := report.NewMockReader(t)
+	reports := reportmocks.NewMockReader(t)
 	reports.EXPECT().ReadDir(filepath.Join("/proj", config.DefaultReportsDir)).Return([]report.Report{{
 		Source: report.Source{Origin: &report.File{ShortPath: "x.go"}},
 		Result: []report.Result{{Name: "arithmetic", Mutations: []report.MutationResult{{Status: report.Killed}}}},
@@ -170,7 +171,7 @@ func TestReportDiagnosticsReadsWorkspaceReports(t *testing.T) {
 }
 
 func TestReportDiagnosticsReadError(t *testing.T) {
-	reports := report.NewMockReader(t)
+	reports := reportmocks.NewMockReader(t)
 	reports.EXPECT().ReadDir(mock.Anything).Return(nil, errors.New("no reports"))
 
 	deps := productionDeps("gooze")
@@ -552,9 +553,22 @@ func TestWorkspaceRoot(t *testing.T) {
 	}
 }
 
+func TestMergeCodeLensResultAfterGoplsLenses(t *testing.T) {
+	ours := []lsp.CodeLens{{Command: &lsp.Command{Title: "gooze: run package", Command: "gooze.run"}}}
+	gopls := json.RawMessage(` [{"command": {"title": "run test", "command": "gopls.test"}}]`)
+
+	var lenses []lsp.CodeLens
+	if err := json.Unmarshal(mergeCodeLensResult(gopls, ours), &lenses); err != nil {
+		t.Fatalf("decode merged lenses: %v", err)
+	}
+	if len(lenses) != 2 || lenses[0].Command.Command != "gopls.test" || lenses[1].Command.Command != "gooze.run" {
+		t.Errorf("merged lenses = %+v, want gopls's, then ours", lenses)
+	}
+}
+
 func TestMergeCodeLensResultWithoutGoplsLenses(t *testing.T) {
 	ours := []lsp.CodeLens{{Command: &lsp.Command{Title: "gooze: run package", Command: "gooze.run"}}}
-	for _, gopls := range []string{"", "  ", "null"} {
+	for _, gopls := range []string{"", "  ", "null", "{}"} {
 		var lenses []lsp.CodeLens
 		if err := json.Unmarshal(mergeCodeLensResult(json.RawMessage(gopls), ours), &lenses); err != nil {
 			t.Fatalf("decode merged lenses for %q: %v", gopls, err)

@@ -119,11 +119,14 @@ func Value(text, key string) (string, bool) {
 // dropDeeper returns stack without its entries indented as far as indent or
 // further: the ancestors of an entry at indent.
 func dropDeeper(stack []entry, indent int) []entry {
-	for len(stack) > 0 && stack[len(stack)-1].indent >= indent {
-		stack = stack[:len(stack)-1]
+	// A counter instead of reslicing: a mutant that stops counting down reads
+	// past the end and panics, where one that stops shrinking would spin.
+	n := len(stack)
+	for n > 0 && stack[n-1].indent >= indent {
+		n--
 	}
 
-	return stack
+	return stack[:n]
 }
 
 // keysOf returns the keys of entries.
@@ -150,16 +153,12 @@ func pathAtIndent(entries []entry, indent int) (path []string, siblings map[stri
 			parent = i
 		}
 
-		for len(stack) > 0 && stack[len(stack)-1].indent >= e.indent {
-			stack = stack[:len(stack)-1]
-		}
+		stack = dropDeeper(stack, e.indent)
 
 		stack = append(stack, e)
 	}
 
-	for len(stack) > 0 && stack[len(stack)-1].indent >= indent {
-		stack = stack[:len(stack)-1]
-	}
+	stack = dropDeeper(stack, indent)
 
 	for _, e := range stack {
 		path = append(path, e.key)
@@ -365,9 +364,7 @@ func (ed Editor) Diagnose(text string) []model.Diagnostic {
 
 		broken = -1
 
-		for len(stack) > 0 && stack[len(stack)-1].indent >= e.indent {
-			stack = stack[:len(stack)-1]
-		}
+		stack = dropDeeper(stack, e.indent)
 
 		path := entryPath(stack, e)
 		stack = append(stack, e)
@@ -711,18 +708,22 @@ func validateFloat(f config.Field, raw string) string {
 
 // validateEnum checks raw against an enum field's allowed values, accepting an
 // integer when the field allows one.
+// validateEnum checks raw is one of the field's values or, for an IntEnum
+// field, an integer within its bounds.
 func validateEnum(f config.Field, raw string) string {
-	if f.IntEnum {
-		if _, err := strconv.Atoi(raw); err == nil {
-			return ""
-		}
+	if slices.Contains(f.Enum, strings.ToLower(raw)) {
+		return ""
 	}
 
-	if !slices.Contains(f.Enum, strings.ToLower(raw)) {
+	if !f.IntEnum {
 		return "expected one of: " + strings.Join(f.Enum, ", ")
 	}
 
-	return ""
+	if _, err := strconv.Atoi(raw); err != nil {
+		return "expected an integer or one of: " + strings.Join(f.Enum, ", ")
+	}
+
+	return validateInt(f, raw)
 }
 
 func isBoolWord(raw string) bool {
@@ -759,6 +760,8 @@ func insertText(f config.Field) string {
 
 func kindLabel(f config.Field) string {
 	switch {
+	case f.IntEnum: // only a KindEnum field sets it
+		return "integer or enum: " + strings.Join(f.Enum, "|")
 	case f.Kind == config.KindEnum:
 		return "enum: " + strings.Join(f.Enum, "|")
 	// Equivalent: of the higher kinds, KindEnum returned above and KindFloat

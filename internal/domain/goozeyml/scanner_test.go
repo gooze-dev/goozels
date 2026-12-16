@@ -505,9 +505,13 @@ func TestDiagnoseAroundMalformedLines(t *testing.T) {
 			want: []string{`unknown gooze config key "run.bogus"`},
 		},
 		{
-			name: "an integer key rejects a fraction",
+			name: "an integer or auto key rejects a fraction",
 			text: "run:\n  parallel: 1.5",
-			want: []string{`invalid value for "run.parallel": expected an integer`},
+			want: []string{`invalid value for "run.parallel": expected an integer or one of: auto`},
+		},
+		{
+			name: "an integer or auto key accepts auto and an integer",
+			text: "run:\n  parallel: auto\nlog:\n  level: 4",
 		},
 	}
 

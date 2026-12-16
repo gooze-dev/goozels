@@ -61,10 +61,10 @@ func (s *Server) augmentCodeLens(req, resp *jsonrpc.Message) {
 
 // mergeCodeLensResult appends our lenses to gopls's code-lens array.
 func mergeCodeLensResult(goplsResult json.RawMessage, ours []lsp.CodeLens) json.RawMessage {
+	// Anything but an array (null, nothing, an error) leaves base empty.
 	var base []json.RawMessage
-	if trimmed := skipSpace(goplsResult); len(trimmed) > 0 && trimmed[0] == '[' {
-		_ = json.Unmarshal(trimmed, &base)
-	}
+
+	_ = json.Unmarshal(goplsResult, &base)
 
 	for _, l := range ours {
 		if raw, err := json.Marshal(l); err == nil {
