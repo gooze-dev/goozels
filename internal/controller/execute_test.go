@@ -553,9 +553,22 @@ func TestWorkspaceRoot(t *testing.T) {
 	}
 }
 
+func TestMergeCodeLensResultAfterGoplsLenses(t *testing.T) {
+	ours := []lsp.CodeLens{{Command: &lsp.Command{Title: "gooze: run package", Command: "gooze.run"}}}
+	gopls := json.RawMessage(` [{"command": {"title": "run test", "command": "gopls.test"}}]`)
+
+	var lenses []lsp.CodeLens
+	if err := json.Unmarshal(mergeCodeLensResult(gopls, ours), &lenses); err != nil {
+		t.Fatalf("decode merged lenses: %v", err)
+	}
+	if len(lenses) != 2 || lenses[0].Command.Command != "gopls.test" || lenses[1].Command.Command != "gooze.run" {
+		t.Errorf("merged lenses = %+v, want gopls's, then ours", lenses)
+	}
+}
+
 func TestMergeCodeLensResultWithoutGoplsLenses(t *testing.T) {
 	ours := []lsp.CodeLens{{Command: &lsp.Command{Title: "gooze: run package", Command: "gooze.run"}}}
-	for _, gopls := range []string{"", "  ", "null"} {
+	for _, gopls := range []string{"", "  ", "null", "{}"} {
 		var lenses []lsp.CodeLens
 		if err := json.Unmarshal(mergeCodeLensResult(json.RawMessage(gopls), ours), &lenses); err != nil {
 			t.Fatalf("decode merged lenses for %q: %v", gopls, err)
